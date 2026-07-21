@@ -1,0 +1,35 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.DS_Store
+/.agents/
+/.codex/
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+secrets*.yaml
+secrets*.yml
+
+# Large local datasets and generated experiment outputs
+/data/
+/artifacts/
+/runs/
+/legacy/
+
+# Model checkpoints
+*.pt
+*.pth
+*.ckpt

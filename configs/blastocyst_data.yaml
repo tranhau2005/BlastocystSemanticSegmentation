@@ -1,0 +1,28 @@
+dataset: blastocyst
+task: semantic_segmentation
+target_mode: multilabel
+root: data/blastocyst
+
+semantic:
+  train_images: semantic/images/train
+  val_images: semantic/images/val
+  train_masks: semantic/masks/train
+  val_masks: semantic/masks/val
+  mask_filename: "{image_id} {class_name}_Mask.bmp"
+  mask_values: [0, 255]
+
+yolo_baseline:
+  train_images: yolo/images/train
+  val_images: yolo/images/val
+  train_labels: yolo/labels/train
+  val_labels: yolo/labels/val
+
+classes:
+  - id: 0
+    name: ICM
+  - id: 1
+    name: TE
+  - id: 2
+    name: ZP
+
+excluded_images: excluded/images
