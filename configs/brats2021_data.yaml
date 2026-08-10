@@ -1,0 +1,13 @@
+dataset: brats2021
+root: data/brats2021
+modalities: [t1, t1ce, t2, flair]
+segmentation_suffix: seg
+regions: [WT, TC, ET]
+labels:
+  WT: [1, 2, 4]
+  TC: [1, 4]
+  ET: [4]
+image_size: 256
+split_manifest: manifests/brats2021_splits.csv
+split_seed: 42
+split_fractions: {train: 0.70, val: 0.15, test: 0.15}

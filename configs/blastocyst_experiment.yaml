@@ -1,0 +1,24 @@
+seed: 42
+data:
+  config: configs/blastocyst_data.yaml
+  manifest: manifests/blastocyst_folds.csv
+  image_size: 256
+  folds: 5
+model:
+  candidates: [unet_resnet34, deeplabv3plus_resnet50, segformer_b2]
+  in_channels: 3
+  num_classes: 3
+  pretrained: true
+training:
+  epochs: 100
+  batch_size: 8
+  learning_rate: 0.0003
+  weight_decay: 0.0001
+  patience: 15
+  num_workers: 4
+  amp: true
+  dice_weight: 0.5
+  bce_weight: 0.5
+# This directory is intentionally distinct from older runs whose folds included
+# the held-out test partition.
+output_dir: artifacts/experiments/blastocyst_train_only

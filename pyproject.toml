@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blastocyst-segmentation"
+version = "0.1.0"
+description = "Blastocyst semantic segmentation and BraTS transfer-learning experiments"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.26,<3",
+  "Pillow>=10,<12",
+  "PyYAML>=6,<7",
+  "scipy>=1.11,<2",
+  "scikit-learn>=1.4,<2",
+  "pandas>=2,<3",
+]
+
+[project.optional-dependencies]
+train = [
+  "torch>=2.2,<3",
+  "torchvision>=0.17,<1",
+  "segmentation-models-pytorch>=0.3.3,<1",
+  "transformers>=4.40,<5",
+  "nibabel>=5.2,<6",
+  "tensorboard>=2.16,<3",
+]
+test = ["pytest>=8,<9"]
+
+[project.scripts]
+blastocyst-seg = "blastocyst_segmentation.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+

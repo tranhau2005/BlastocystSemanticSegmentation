@@ -5,10 +5,12 @@ root: data/blastocyst
 
 semantic:
   train_images: semantic/images/train
+  # Historical directory name: this partition is now a frozen held-out test set.
   val_images: semantic/images/val
   train_masks: semantic/masks/train
   val_masks: semantic/masks/val
   mask_filename: "{image_id} {class_name}_Mask.bmp"
+  mask_layout: "{split}/{class_name}/{image_id} {class_name}_Mask.bmp"
   mask_values: [0, 255]
 
 yolo_baseline:

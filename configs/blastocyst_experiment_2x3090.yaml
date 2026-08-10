@@ -1,0 +1,29 @@
+seed: 42
+data:
+  config: configs/blastocyst_data.yaml
+  manifest: manifests/blastocyst_folds.csv
+  image_size: 384
+  folds: 5
+model:
+  candidates: [unet_resnet34, deeplabv3plus_resnet50, segformer_b2]
+  in_channels: 3
+  num_classes: 3
+  pretrained: true
+training:
+  # Global batch: DataParallel sends 12 images to each RTX 3090.
+  batch_size: 24
+  epochs: 200
+  patience: 30
+  learning_rate: 0.0006
+  weight_decay: 0.0001
+  num_workers: 16
+  persistent_workers: true
+  prefetch_factor: 2
+  amp: true
+  tf32: true
+  cudnn_benchmark: true
+  resume: true
+  dice_weight: 0.5
+  bce_weight: 0.5
+# Keep the higher-capacity run separate from the earlier 256px/batch-8 run.
+output_dir: artifacts/experiments/blastocyst_train_only_2x3090
