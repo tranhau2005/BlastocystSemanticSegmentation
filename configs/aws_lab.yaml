@@ -1,0 +1,24 @@
+region: us-east-1
+project: embryolens-lite
+bucket: blastocyst-bucket
+kms_key_alias: alias/embryolens-lite
+execution_role_name: embryolens-lite-execution
+budget:
+  name: embryolens-lite-monthly
+  limit_usd: 15
+  thresholds_pct: [50, 80, 100]
+prefixes:
+  incoming: incoming/
+  results: results/
+  models: models/
+  kb: kb/
+  batch: batch/
+  a2i: a2i/
+bedrock:
+  # Confirm this model ID and its availability in the Bedrock Console.
+  claude_model_id: anthropic.claude-haiku-4-5-20251001-v1:0
+  embedding_model_id: amazon.titan-embed-text-v2:0
+a2i:
+  tau: 0.5
+tags:
+  project: embryolens-lite
