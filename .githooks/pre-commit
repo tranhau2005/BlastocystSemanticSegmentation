@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Reject commits on main and on branches not named <type>/<kebab-case-summary>.
+set -euo pipefail
+
+branch="$(git symbolic-ref --quiet --short HEAD || true)"
+# Detached HEAD (rebase, bisect) is allowed.
+[[ -z "$branch" ]] && exit 0
+
+if [[ "$branch" == "main" ]]; then
+  echo "pre-commit: do not commit directly to main; create a <type>/<summary> branch" >&2
+  exit 1
+fi
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+pattern="^(${types})/[a-z0-9]+(-[a-z0-9]+)*$"
+if [[ ! "$branch" =~ $pattern ]]; then
+  echo "pre-commit: branch '$branch' must be named <type>/<kebab-case-summary>" >&2
+  echo "  allowed types: ${types//|/, }" >&2
+  echo "  rename with: git branch -m <type>/<summary>" >&2
+  exit 1
+fi
