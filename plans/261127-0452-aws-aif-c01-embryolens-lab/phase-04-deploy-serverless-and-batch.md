@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Deploy serverless and batch"
-status: pending
+status: completed
 priority: P1
 effort: "2.5h"
 dependencies: [3]
@@ -52,3 +52,34 @@ Deploy `model.tar.gz` thành SageMaker Serverless endpoint và chạy Batch Tran
 ## Teardown
 
 `python scripts/aws/teardown.py --lab L2 --yes`. Endpoint serverless không tốn tiền khi không có request, nhưng vẫn nên xóa sau phase 9.
+
+## Quota (kiểm tra 2026-11-30)
+
+- Serverless: tối đa 5 endpoint, tổng concurrency 10, đủ cho lab.
+- Batch Transform: quota bằng 0 cho mọi instance. Đã xin tăng `ml.m5.large for transform job usage` (L-236AE59F) lên 1, trạng thái PENDING.
+- Quyết định của người dùng: vẫn viết đủ `run_batch_transform.py`; trong lúc chờ quota, chạy 20 ảnh `batch/input/` bằng cách gọi serverless endpoint lần lượt (`invoke_endpoint.py --batch`), ghi kết quả vào `batch/output/`.
+
+## Implementation contract (2026-12-01)
+
+The user created the Model, endpoint config and endpoint in the Console (names, image and memory in `configs/aws_lab.yaml` under `sagemaker:`; serverless memory is 3072 MB because of the account quota). `deploy_endpoint.py` is dropped. The IAM policy is already updated by the master. Workers never call AWS; every test uses `botocore.stub.Stubber`.
+
+Files the worker owns:
+
+- Create `scripts/aws/invoke_endpoint.py`, reusing `scripts/aws/common.py` (`load_lab_config`, `make_client`).
+  - Single mode: `--image PATH` sends a local image to `sagemaker.endpoint_name` with `ContentType` from the suffix (`.bmp` → `image/bmp`, `.png` → `image/png`, `.jpg/.jpeg` → `image/jpeg`) and `Accept=application/json`. `--repeat N` (default 2) times every call with `time.perf_counter`; the first call is reported as cold, the rest as warm (min/mean). Decode the response (schema from `src/blastocyst_segmentation/serving/sagemaker_handler.py::output_fn`: `masks` {ICM, TE, ZP} base64 PNG, `overlay` base64 PNG, `metrics`, `confidence`) and write `artifacts/aws_lab/invoke/<stem>/{ICM,TE,ZP,overlay}.png` and `response.json` (without the base64 fields).
+  - `--parity`: extract `artifacts/aws_lab/model.tar.gz` into a temporary directory, load it with `blastocyst_segmentation.serving.predictor.load_predictor`, predict the same image locally, and print the per-class Dice between endpoint and local masks. Exit 1 if any class is below 0.999. Treat two empty masks as Dice 1.0.
+  - `--batch`: list objects under `prefixes.batch` + `input/` in the configured bucket, invoke the endpoint for each, and write the JSON response body to `prefixes.batch` + `output/<input file name>.out` (same naming as Batch Transform). Dry-run by default (print the planned keys); `--yes` performs the reads, invokes and `put_object` calls, passing `ExpectedBucketOwner` from STS. Print a per-image line (latency, `needs_review`) and a summary (count, review rate, mean latency).
+- Create `scripts/aws/run_batch_transform.py`. Dry-run by default: print the `create_transform_job` request. With `--yes`, create the job: `ModelName` from config, input `S3Prefix` `s3://<bucket>/batch/input/`, `ContentType=image/bmp`, `SplitType=None`, output `s3://<bucket>/batch/output/` with `Accept=application/json`, `AssembleWith=None` and `KmsKeyId=<kms_key_alias>`, `TransformResources` one `sagemaker.transform_instance_type`, `MaxPayloadInMB=6`, `BatchStrategy=SingleRecord`, tags from `standard_tags(config, "L2")`, job name `embryolens-lite-batch-<UTC yyyymmdd-HHMMSS>`. Before creating, read the service quota `L-236AE59F` (service-quotas `get_service_quota`); if it is below 1, print a clear message and exit 2 without creating. `--wait` polls `describe_transform_job` with `wait_until` until `Completed`/`Failed`/`Stopped` and prints the final status and failure reason.
+- Modify `scripts/aws/teardown.py`: add lab `L2` to `--lab` choices and deleters for the SageMaker endpoint, endpoint config and model named in `sagemaker:` (in that order, before the existing ones), skipping resources that do not exist (`ValidationException` "Could not find"). `--all` includes them. Dry-run must not call any delete API.
+- Tests: create `tests/test_aws_inference.py` (Stubber) covering content-type selection, cold/warm reporting, response decoding to files under `tmp_path`, Dice parity pass/fail (including two empty masks), `--batch` dry-run makes no `invoke_endpoint`/`put_object` call, `--batch --yes` writes `<name>.out`, transform dry-run makes no create call, transform exits 2 when quota is 0, and the request shape when quota is 1. Extend `tests/test_aws_lab.py` for the L2 deleters (dry-run lists, `--yes` deletes endpoint → config → model, missing resources are skipped).
+
+Do not modify: `configs/aws_lab.yaml`, `deploy/aws/iam/*`, `docs/`, `plans/`, the serving package, `README.md`, `src/blastocyst_segmentation/models/factory.py`.
+
+Test commands: `pytest tests/test_aws_inference.py tests/test_aws_lab.py -q`, then `pytest -q -m "not slow"`.
+
+## Results
+
+- 2026-12-01: code for invoke/batch/transform/teardown implemented by OpenCode, reviewed by Codex (4 findings fixed: L2 teardown scoped to SageMaker only, wait for endpoint deletion, nested batch output keys, `BatchStrategy` removed), 60 tests pass.
+- 2026-12-01 first invoke on a development image (serverless 3072 MB): cold 35.5 s, warm 2.97 s (min of 2), parity Dice ICM/TE/ZP = 1.000000. Confidence 0.907, `needs_review=false`.
+- 2026-12-01: AWS declined quota L-236AE59F (case closed). User decision: cover Batch Transform with the dry-run request only; the serverless `--batch` run supplies `batch/output/`. L2b section of the lab guide written. Phase complete.
+- 2026-12-01 20-image `--batch` run through the serverless endpoint: 20 `.out` files in `batch/output/` (SSE-KMS). First call cold 33.9 s, the other 19 warm 2.77–2.98 s, mean 4.44 s. 4 of 20 (20%) flagged `needs_review` (R12-0293a, R12-0354, R16-0157a, R16-0270A).

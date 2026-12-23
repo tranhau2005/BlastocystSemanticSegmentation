@@ -42,10 +42,10 @@ Nguồn có thể chỉnh sửa: [embryolens-aws-architecture.drawio](../../docs
 | # | Phase | Domain AIF-C01 | Effort | Status |
 |---|-------|----------------|--------|--------|
 | 1 | [Account foundation](./phase-01-account-foundation.md) | D5 | 1.5h | Done (2026-11-28) |
-| 2 | [ML lifecycle and data](./phase-02-ml-lifecycle-and-data.md) | D1 | 1h | Pending |
-| 3 | [Inference package](./phase-03-inference-package.md) | D1 | 4h | Pending |
-| 4 | [Deploy serverless and batch](./phase-04-deploy-serverless-and-batch.md) | D1 | 2.5h | Pending |
-| 5 | [Model Registry and Model Card](./phase-05-model-registry-and-card.md) | D1, D4 | 1h | Pending |
+| 2 | [ML lifecycle and data](./phase-02-ml-lifecycle-and-data.md) | D1 | 1h | Done (2026-11-30) |
+| 3 | [Inference package](./phase-03-inference-package.md) | D1 | 4h | Done (2026-11-30) |
+| 4 | [Deploy serverless and batch](./phase-04-deploy-serverless-and-batch.md) | D1 | 2.5h | Done (2026-12-01); Batch Transform dry-run only (quota declined) |
+| 5 | [Model Registry and Model Card](./phase-05-model-registry-and-card.md) | D1, D4 | 1h | Partial: unversioned package only (group and card quotas declined 2026-12-23) |
 | 6 | [Bedrock report generation](./phase-06-bedrock-report-generation.md) | D2, D3 | 2h | Pending |
 | 7 | [Knowledge Base RAG](./phase-07-knowledge-base-rag.md) | D3 | 2h | Pending |
 | 8 | [Guardrails](./phase-08-guardrails.md) | D4 | 1.5h | Pending |
@@ -73,3 +73,4 @@ Thứ tự phụ thuộc: 1 → 2 → 3 → 4 → 5. Nhánh GenAI 6 → 7 → 8 
 | A2I: khoảng 20 object, mỗi object 0.08 USD | khoảng 2 USD |
 | KMS key, Macie (một job dưới 100 MB), S3, Lambda, CloudTrail | khoảng 2 USD |
 | Dự phòng | khoảng 8 USD |
+- Quyết định 2026-11-30: từ phase 3 trở đi, người dùng tự tạo và thao tác mọi tài nguyên AWS trên Console theo runbook trong lab guide. Script boto3 chỉ dùng để kiểm tra chỉ đọc, chuẩn bị file cục bộ (build `model.tar.gz`, calibrate tau) và teardown dry-run; master không tự gọi API tạo, sửa hay xóa tài nguyên.

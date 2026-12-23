@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Inference package"
-status: pending
+status: completed
 priority: P1
 effort: "4h"
 dependencies: [2]
@@ -45,6 +45,15 @@ Viết phần code inference cho một ảnh đơn, có test, dùng chung cho ch
 - Handler round-trip với một model nhỏ giả lập (stub `torch.nn.Module` trả logits cố định): `input_fn` → `predict_fn` → `output_fn` ra JSON đúng schema.
 - Test parity *(đánh dấu `@pytest.mark.slow`, bỏ qua nếu không có checkpoint)*: predictor và đường evaluation hiện có cho Dice ≥ 0.999 trên 3 ảnh.
 
+## Implementation contract (bổ sung 2026-11-30)
+
+- Checkpoint đã kiểm tra: model cuối ở `artifacts/experiments/blastocyst_train_only_2x3090/final/final.pt`; 5 fold OOF ở `artifacts/experiments/blastocyst_train_only_2x3090/segformer_b2/fold_{0..4}/best.pt`; manifest `manifests/blastocyst_folds.csv` có cột `fold` 0 đến 4. Các script nhận đường dẫn qua tham số, mặc định đọc từ config hoặc các đường dẫn trên.
+- SegFormer config lấy từ cache local `nvidia/mit-b2` (`local_files_only=True`); khi load trong container chỉ dùng thư mục `config/` trong tar, không gọi mạng.
+- `package_model.py`: mặc định chỉ build `model.tar.gz` vào `artifacts/aws_lab/` và in danh sách file cùng dung lượng; chỉ upload lên `prefixes.models` khi có `--yes` (dùng `ExpectedBucketOwner` từ STS). `code/requirements.txt` ghim `transformers==4.57.6`.
+- `calibrate_confidence.py`: chạy trên GPU nếu có, ghi `artifacts/aws_lab/calibration.json` (tau, tỉ lệ bị gắn cờ, Dice và confidence từng ảnh) và biểu đồ PNG. **Không tự sửa `configs/aws_lab.yaml`**; master chép tau vào config.
+- Worker sở hữu: `src/blastocyst_segmentation/serving/` (mới), `scripts/aws/package_model.py`, `scripts/aws/calibrate_confidence.py`, `tests/test_serving_predictor.py`. Không sửa `models/factory.py`, `configs/`, `docs/`. Mục L2a của lab guide do master thêm khi tích hợp.
+- Worker không chạy calibrate hay build tar thật trên dữ liệu (thư mục `artifacts/`, `data/` không có trong worktree); master chạy sau khi review. Lệnh test: `pytest tests/test_serving_predictor.py -q` rồi `pytest -q`.
+
 ## Tasks & steps
 
 1. Viết các test trước cho metrics, confidence và undo resize.
@@ -63,3 +72,10 @@ Viết phần code inference cho một ảnh đơn, có test, dùng chung cho ch
 
 - Phiên bản `transformers` trong DLC khác bản local có thể làm khác tên key trong state_dict. Cần ghim phiên bản trong `code/requirements.txt` cho khớp local, hoặc chọn DLC có cùng phiên bản.
 - Ước lượng độ dày theo pixel chỉ mang tính tương đối. Báo cáo phải ghi rõ đơn vị.
+
+## Result (2026-11-30)
+
+- Codex implement, master review (OpenCode chưa dùng được). Tiền xử lý khớp lúc train (pad_resize 384, mean/std từ checkpoint, sigmoid 0.5). `pytest -q`: 41 passed, gồm test parity với checkpoint thật (đã đăng ký marker `slow` trong `pyproject.toml`).
+- Calibrate OOF 5 fold (chỉ tập train): tau = 0.8225, gắn cờ 21/172 (12.2%), OOF macro Dice 0.887. Đã ghi tau vào `configs/aws_lab.yaml`.
+- `artifacts/aws_lab/model.tar.gz` ~102 MB. Giải nén và load chỉ bằng `code/` trong tar với `HF_HUB_OFFLINE=1`: chạy được, CPU 0.44 s/ảnh.
+- Người dùng tự upload bằng `aws s3 cp` từ server (máy chạy model không mở được Console để chọn file): `s3://blastocyst-bucket/models/model.tar.gz`, đúng kích thước, SSE-KMS bằng key lab, Bucket Key bật, multipart 13 phần.
